@@ -22,7 +22,8 @@ jobs:
 
       - name: Increase Swap Space
         run: |
-          fallocate -l 6G /swapfile
+          rm -f /swapfile
+          dd if=/dev/zero of=/swapfile bs=1M count=6144
           chmod 600 /swapfile
           mkswap /swapfile
           swapon /swapfile
@@ -107,7 +108,7 @@ jobs:
           cat Build/ladybird/CMakeFiles/CMakeError.log || true
 
       - name: Build Binary
-        run: cmake --build Build/ladybird --target Ladybird --parallel
+        run: cmake --build Build/ladybird --target Ladybird --parallel 2
 
       - name: Upload Binary Artifact
         uses: actions/upload-artifact@v4
