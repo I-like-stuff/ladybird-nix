@@ -66,6 +66,15 @@ jobs:
           cmake --build simdutf/build --parallel
           cmake --install simdutf/build
 
+      - name: Build and Install zmij from Source
+        run: |
+          git clone --depth 1 https://github.com/vitaut/zmij.git
+          cmake -S zmij -B zmij/build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build zmij/build --parallel
+          cmake --install zmij/build
+
       - name: Locate LLVM libc Headers
         run: |
           LLVM_LIBC_INC="/usr/local/include"
