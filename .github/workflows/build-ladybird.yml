@@ -28,8 +28,8 @@ jobs:
         run: |
           git clone --depth 1 --branch v2.2.7 https://github.com/microsoft/mimalloc.git
           cmake -S mimalloc -B mimalloc/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
-          sudo cmake --build mimalloc/build --parallel
-          sudo cmake --install mimalloc/build
+          cmake --build mimalloc/build --parallel
+          cmake --install mimalloc/build
 
       - name: Configure CMake
         run: |
