@@ -31,6 +31,20 @@ jobs:
           cmake --build mimalloc/build --parallel
           cmake --install mimalloc/build
 
+      - name: Build and Install fast_float and cpptrace from Source
+        run: |
+          # Build and install fast_float
+          git clone --depth 1 --branch v8.4.0 https://github.com/fastfloat/fast_float.git
+          cmake -S fast_float -B fast_float/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DFASTFLOAT_INSTALL=ON
+          cmake --build fast_float/build --parallel
+          cmake --install fast_float/build
+
+          # Build and install cpptrace
+          git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
+          cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build cpptrace/build --parallel
+          cmake --install cpptrace/build
+
       - name: Configure CMake
         run: |
           cmake -GNinja -S . -B Build/ladybird \
