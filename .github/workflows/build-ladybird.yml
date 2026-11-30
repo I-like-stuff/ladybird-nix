@@ -8,7 +8,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     
-    # Use the official Ladybird CI container
     container:
       image: ghcr.io/ladybirdbrowser/ladybird-ci:2026.08.13
 
@@ -19,32 +18,12 @@ jobs:
           repository: LadybirdBrowser/ladybird
           ref: '2026.48.2'
           fetch-depth: 1
-   
-      - name: Find and Set Clang Compiler Paths
-        run: |
-          echo "Searching for clang-22 and clang++-22..."
-          # Find the full paths, ignoring permission errors
-          CC_PATH=$(find / -name "clang-22" -type f 2>/dev/null | head -n 1)
-          CXX_PATH=$(find / -name "clang++-22" -type f 2>/dev/null | head -n 1)
-          
-          if [ -z "$CC_PATH" ] || [ -z "$CXX_PATH" ]; then
-            echo "Error: Could not find clang-22 or clang++-22. Falling back to generic clang."
-            CC_PATH=$(which clang || echo "/usr/bin/clang")
-            CXX_PATH=$(which clang++ || echo "/usr/bin/clang++")
-          fi
-          
-          echo "Found C Compiler: $CC_PATH"
-          echo "Found CXX Compiler: $CXX_PATH"
-          
-          # Export the full paths for CMake to use in subsequent steps
-          echo "CMAKE_C_COMPILER=$CC_PATH" >> $GITHUB_ENV
-          echo "CMAKE_CXX_COMPILER=$CXX_PATH" >> $GITHUB_ENV
-      
+
       - name: Configure CMake
         run: |
           cmake -GNinja -S . -B Build/ladybird \
-            -DCMAKE_C_COMPILER=clang-22 \
-            -DCMAKE_CXX_COMPILER=clang++-22 \
+            -DCMAKE_C_COMPILER=/usr/bin/clang \
+            -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
             -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Binary
