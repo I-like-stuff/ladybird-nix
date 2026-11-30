@@ -27,7 +27,7 @@ jobs:
           libedit-dev libmimalloc-dev libbacktrace-dev libfast-float-dev \
           libcurl4-openssl-dev libegl1-mesa-dev libssl-dev libstdc++-14-dev \
           libllvmlibc-22-dev
-          
+
       - name: Install CMake 3.30+ (Kitware Repo)
         run: |
           wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null | gpg --dearmor - | sudo tee /usr/share/keyrings/kitware-archive-keyring.gpg >/dev/null
@@ -47,21 +47,20 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
-      # --- ADDED: Build and Install cpptrace from source ---
-      - name: Build and Install cpptrace
+      - name: Build and Install cpptrace from Source
         run: |
           git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
           cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
           sudo cmake --build cpptrace/build --parallel
           sudo cmake --install cpptrace/build
-      # ------------------------------------------------------
 
       - name: Configure CMake
         run: |
           cmake -GNinja -S . -B Build/ladybird \
             -DCMAKE_C_COMPILER=clang-22 \
             -DCMAKE_CXX_COMPILER=clang++-22 \
-            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_LIBC_INCLUDE_DIR=/usr/lib/llvm-22/include
 
       - name: Build Binary
         run: cmake --build Build/ladybird --target Ladybird
