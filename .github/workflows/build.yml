@@ -1,0 +1,22 @@
+name: build-ladybird
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build
+        run: nix build .#default --print-build-logs
+      - name: Package closure
+        run: |
+          readlink -f result > store-path.txt
+          nix-store --export $(nix-store -qR result) | xz -T0 > ladybird-closure.nar.xz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ladybird
+          path: |
+            ladybird-closure.nar.xz
+            store-path.txt
+          retention-days: 3
