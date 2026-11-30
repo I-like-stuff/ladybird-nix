@@ -24,6 +24,13 @@ jobs:
           apt-get update
           apt-get install -y libedit-dev libncurses-dev
 
+      - name: Build and Install mimalloc v2.2.7 from Source
+        run: |
+          git clone --depth 1 --branch v2.2.7 https://github.com/microsoft/mimalloc.git
+          cmake -S mimalloc -B mimalloc/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build mimalloc/build --parallel
+          sudo cmake --install mimalloc/build
+
       - name: Configure CMake
         run: |
           cmake -GNinja -S . -B Build/ladybird \
