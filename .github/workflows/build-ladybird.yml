@@ -19,9 +19,26 @@ jobs:
           repository: LadybirdBrowser/ladybird
           ref: '2026.48.2'
           fetch-depth: 1
-
-      # The container already has CMake, Clang, Rust, and all C++ libraries.
-      # No apt install needed.
+   
+      - name: Find and Set Clang Compiler Paths
+        run: |
+          echo "Searching for clang-22 and clang++-22..."
+          # Find the full paths, ignoring permission errors
+          CC_PATH=$(find / -name "clang-22" -type f 2>/dev/null | head -n 1)
+          CXX_PATH=$(find / -name "clang++-22" -type f 2>/dev/null | head -n 1)
+          
+          if [ -z "$CC_PATH" ] || [ -z "$CXX_PATH" ]; then
+            echo "Error: Could not find clang-22 or clang++-22. Falling back to generic clang."
+            CC_PATH=$(which clang || echo "/usr/bin/clang")
+            CXX_PATH=$(which clang++ || echo "/usr/bin/clang++")
+          fi
+          
+          echo "Found C Compiler: $CC_PATH"
+          echo "Found CXX Compiler: $CXX_PATH"
+          
+          # Export the full paths for CMake to use in subsequent steps
+          echo "CMAKE_C_COMPILER=$CC_PATH" >> $GITHUB_ENV
+          echo "CMAKE_CXX_COMPILER=$CXX_PATH" >> $GITHUB_ENV
       
       - name: Configure CMake
         run: |
