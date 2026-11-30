@@ -20,10 +20,9 @@
         version = "2026.48.1";
         inherit src;
 
-        # Rust dependencies are vendored separately, so they need their own hash.
         cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
           inherit src;
-          hash = "sha256-dGBk6gt47yAbEIoxzpbEn3+XN2uT8/rRHicQQCDntqo="; # replace after the next run
+          hash = "sha256-v8/n/wo1gOy9e3qBtbdrYdgiW8FOPPz1xoIpBxB4s7E=";
         };
       });
     };
