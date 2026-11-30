@@ -10,6 +10,7 @@ jobs:
     
     container:
       image: ghcr.io/ladybirdbrowser/ladybird-ci:2026.08.13
+      options: --memory=12g --memory-swap=12g
 
     steps:
       - name: Checkout Source Code
@@ -18,6 +19,16 @@ jobs:
           repository: LadybirdBrowser/ladybird
           ref: '2026.48.2'
           fetch-depth: 1
+
+      # --- ADDED: Create 6GB Swap to prevent OOM kill during compilation ---
+      - name: Increase Swap Space
+        run: |
+          sudo fallocate -l 6G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          sudo swapon --show
+      # ---------------------------------------------------------------------
 
       - name: Install Missing Dependencies
         run: |
@@ -90,6 +101,15 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
             -DLLVM_LIBC_INCLUDE_DIR="$LLVM_LIBC_DIR" \
             -DCMAKE_BUILD_TYPE=Release
+
+      # --- ADDED: Diagnostic step to catch OOM errors ---
+      - name: Check CMake Config Result
+        if: failure()
+        run: |
+          echo "CMake configuration failed. This is likely due to OOM or a timeout."
+          echo "Check the raw logs for exit code 137 (OOM kill) or signal 9."
+          cat Build/ladybird/CMakeFiles/CMakeError.log || true
+      # --------------------------------------------------
 
       - name: Build Binary
         run: cmake --build Build/ladybird --target Ladybird --parallel
