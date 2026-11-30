@@ -4,14 +4,12 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  # ==========================================
+  # JOB 1: Build and Cache all Dependencies
+  # ==========================================
+  dependencies:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
-
-    env:
-      # Enable ccache for the main Ladybird compilation
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 5G
+    timeout-minutes: 180
 
     steps:
       - name: Checkout Source Code
@@ -21,22 +19,12 @@ jobs:
           ref: '2026.48.2'
           fetch-depth: 1
 
-      - name: Increase Swap Space
-        run: |
-          sudo swapoff -a
-          sudo rm -f /swapfile
-          sudo dd if=/dev/zero of=/swapfile bs=1M count=6144
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
-          sudo swapon --show
-
       - name: Enable Universe Repository
         run: |
           sudo add-apt-repository universe -y
           sudo apt update
 
-      - name: Install Dependencies
+      - name: Install OS Dependencies
         run: |
           sudo apt install -y \
             autoconf autoconf-archive automake build-essential ccache cmake curl \
@@ -65,12 +53,17 @@ jobs:
           sudo ./llvm.sh 22
           sudo apt install -y clangd-22 clang-tools-22 clang-format-22 clang-tidy-22 lld-22
 
-      - name: Install Rust Toolchain
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+      # --- Cache Dependencies ---
+      - name: Cache libpng with APNG
+        id: cache-libpng
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libpng*
+            /usr/local/include/png*.h
+            /usr/local/lib/pkgconfig/libpng*.pc
+          key: libpng-apng-1.6.59-${{ runner.os }}
 
-      # --- Cache Custom Dependencies ---
       - name: Cache mimalloc
         id: cache-mimalloc
         uses: actions/cache@v4
@@ -120,8 +113,43 @@ jobs:
             /usr/local/lib/cmake/zmij*
           key: zmij-latest-${{ runner.os }}
 
-      # --- Build Custom Dependencies (if not cached) ---
-      - name: Build and Install mimalloc v2.2.7
+      - name: Cache Skia
+        id: cache-skia
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libskia.a
+            /usr/local/include/skia
+            /usr/local/lib/pkgconfig/skia.pc
+          key: skia-chrome-m148-${{ runner.os }}
+
+      - name: Cache ICU
+        id: cache-icu
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libicu*
+            /usr/local/include/unicode
+            /usr/local/bin/icu*
+          key: icu-78.3-${{ runner.os }}
+
+      # --- Build Steps (Skipped if cached) ---
+      - name: Build and Install libpng with APNG
+        if: steps.cache-libpng.outputs.cache-hit != 'true'
+        run: |
+          # Download the source and the official APNG patch
+          curl -L -o libpng-1.6.59.tar.gz https://github.com/pnggroup/libpng/archive/v1.6.59/libpng-1.6.59.tar.gz
+          tar -xzf libpng-1.6.59.tar.gz
+          curl -L -o libpng-1.6.59-apng.patch https://download.sourceforge.net/libpng-apng/libpng-1.6.59-apng.patch.gz || curl -L -o libpng-1.6.59-apng.patch https://downloads.sourceforge.net/project/libpng-apng/libpng16/1.6.59/libpng-1.6.59-apng.patch.gz
+          gunzip -f libpng-1.6.59-apng.patch.gz
+          cd libpng-1.6.59
+          patch -p1 < ../libpng-1.6.59-apng.patch
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build build --parallel
+          sudo cmake --install build
+          cd ..
+
+      - name: Build and Install mimalloc
         if: steps.cache-mimalloc.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch v2.2.7 https://github.com/microsoft/mimalloc.git
@@ -162,17 +190,6 @@ jobs:
           sudo cmake --build zmij/build --parallel
           sudo cmake --install zmij/build
 
-      # --- Cache and Build Skia ---
-      - name: Cache Skia
-        id: cache-skia
-        uses: actions/cache@v4
-        with:
-          path: |
-            /usr/local/lib/libskia.a
-            /usr/local/include/skia
-            /usr/local/lib/pkgconfig/skia.pc
-          key: skia-chrome-m148-${{ runner.os }}
-
       - name: Build and Install Skia 148
         if: steps.cache-skia.outputs.cache-hit != 'true'
         run: |
@@ -207,17 +224,6 @@ jobs:
           EOF
           cd ..
 
-      # --- Cache and Build ICU ---
-      - name: Cache ICU
-        id: cache-icu
-        uses: actions/cache@v4
-        with:
-          path: |
-            /usr/local/lib/libicu*
-            /usr/local/include/unicode
-            /usr/local/bin/icu*
-          key: icu-78.3-${{ runner.os }}
-
       - name: Build and Install ICU 78.3
         if: steps.cache-icu.outputs.cache-hit != 'true'
         run: |
@@ -229,7 +235,147 @@ jobs:
           sudo make install
           cd ../..
 
-      # --- Other Build Fixes ---
+  # ==========================================
+  # JOB 2: Compile Ladybird
+  # ==========================================
+  ladybird:
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 5G
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          repository: LadybirdBrowser/ladybird
+          ref: '2026.48.2'
+          fetch-depth: 1
+
+      - name: Increase Swap Space
+        run: |
+          sudo swapoff -a
+          sudo rm -f /swapfile
+          sudo dd if=/dev/zero of=/swapfile bs=1M count=6144
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          sudo swapon --show
+
+      - name: Enable Universe Repository
+        run: |
+          sudo add-apt-repository universe -y
+          sudo apt update
+
+      - name: Install OS Dependencies
+        run: |
+          sudo apt install -y \
+            autoconf autoconf-archive automake build-essential ccache cmake curl \
+            fonts-liberation2 git glslang-tools libavif-dev libboost-all-dev libbrotli-dev \
+            libcurl4-openssl-dev libdrm-dev libegl1-mesa-dev libgles2-mesa-dev libedit-dev libfontconfig1-dev \
+            libfreetype-dev libgl1-mesa-dev libharfbuzz-dev libicu-dev libjpeg-dev \
+            libncurses-dev libpng-dev libpulse-dev libsdl3-dev libsimdjson-dev libsqlite3-dev \
+            libssl-dev libtommath-dev libtool libvulkan-dev libvulkan-memory-allocator-dev \
+            libwayland-dev libwebp-dev libwebpdemux2 libwoff-dev libxcb-icccm4-dev \
+            libxml2-dev libyaml-cpp-dev nasm ninja-build pkg-config python3-venv \
+            qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland \
+            tar unzip zip libavcodec-dev libavformat-dev libavutil-dev
+
+      - name: Install CMake 3.30+ (Kitware Repo)
+        run: |
+          wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null | gpg --dearmor - | sudo tee /usr/share/keyrings/kitware-archive-keyring.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/kitware-archive-keyring.gpg] https://apt.kitware.com/ubuntu/ $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/kitware.list
+          sudo apt update
+          sudo apt install -y cmake
+
+      - name: Install LLVM/Clang 22
+        run: |
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 22
+          sudo apt install -y clangd-22 clang-tools-22 clang-format-22 clang-tidy-22 lld-22
+
+      - name: Install Rust Toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
+      # --- Restore all custom built caches ---
+      - name: Restore libpng with APNG
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/lib/libpng*
+            /usr/local/include/png*.h
+            /usr/local/lib/pkgconfig/libpng*.pc
+          key: libpng-apng-1.6.59-${{ runner.os }}
+
+      - name: Restore mimalloc
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/lib/libmimalloc*
+            /usr/local/include/mimalloc*
+            /usr/local/lib/cmake/mimalloc*
+          key: mimalloc-v2.2.7-${{ runner.os }}
+
+      - name: Restore fast_float
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/lib/cmake/FastFloat*
+            /usr/local/include/fast_float
+          key: fastfloat-v8.4.0-${{ runner.os }}
+
+      - name: Restore cpptrace
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/lib/libcpptrace*
+            /usr/local/include/cpptrace*
+            /usr/local/lib/cmake/cpptrace*
+          key: cpptrace-v1.0.4-${{ runner.os }}
+
+      - name: Restore simdutf
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/lib/libsimdutf*
+            /usr/local/include/simdutf*
+            /usr/local/lib/cmake/simdutf*
+          key: simdutf-v9.4.0-${{ runner.os }}
+
+      - name: Restore zmij
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/lib/libzmij*
+            /usr/local/include/zmij*
+            /usr/local/lib/cmake/zmij*
+          key: zmij-latest-${{ runner.os }}
+
+      - name: Restore Skia
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/lib/libskia.a
+            /usr/local/include/skia
+            /usr/local/lib/pkgconfig/skia.pc
+          key: skia-chrome-m148-${{ runner.os }}
+
+      - name: Restore ICU
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/lib/libicu*
+            /usr/local/include/unicode
+            /usr/local/bin/icu*
+          key: icu-78.3-${{ runner.os }}
+
+      # --- Setup remaining custom files ---
       - name: Install LLVM libc Headers from Source
         run: |
           git clone --depth 1 --filter=blob:none --sparse https://github.com/llvm/llvm-project.git
@@ -269,7 +415,7 @@ jobs:
           curl -L -o Build/caches/HSTSPreload/transport_security_state_static.json \
             https://raw.githubusercontent.com/chromium/chromium/main/net/http/transport_security_state_static.json
 
-      # --- Main Build Cache (ccache and CMake build directory) ---
+      # --- ccache for main build ---
       - name: Cache ccache
         uses: actions/cache@v4
         with:
@@ -278,16 +424,7 @@ jobs:
           restore-keys: |
             ccache-ladybird-${{ runner.os }}-
 
-      - name: Cache CMake Build Directory
-        id: cache-cmake-build
-        uses: actions/cache@v4
-        with:
-          path: Build/ladybird
-          key: cmake-build-ladybird-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'Meta/CMake/**') }}
-          restore-keys: |
-            cmake-build-ladybird-${{ runner.os }}-
-
-      # --- Configure and Build Ladybird ---
+      # --- Compile Ladybird ---
       - name: Configure CMake
         run: |
           cmake -GNinja -S . -B Build/ladybird \
