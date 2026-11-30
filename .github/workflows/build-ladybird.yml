@@ -38,8 +38,8 @@ jobs:
             fonts-liberation2 git glslang-tools libavif-dev libboost-all-dev libbrotli-dev \
             libcurl4-openssl-dev libdrm-dev libegl1-mesa-dev libedit-dev libfontconfig1-dev \
             libfreetype-dev libgl1-mesa-dev libharfbuzz-dev libicu-dev libjpeg-dev \
-            libncurses-dev libpng-dev libpulse-dev libsdl3-dev libsqlite3-dev libssl-dev \
-            libtommath-dev libtool libvulkan-dev libvulkan-memory-allocator-dev \
+            libncurses-dev libpng-dev libpulse-dev libsdl3-dev libsimdjson-dev libsqlite3-dev \
+            libssl-dev libtommath-dev libtool libvulkan-dev libvulkan-memory-allocator-dev \
             libwayland-dev libwebp-dev libwebpdemux2 libwoff-dev libxcb-icccm4-dev \
             libxml2-dev libyaml-cpp-dev nasm ninja-build pkg-config python3-venv \
             qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland \
@@ -113,7 +113,7 @@ jobs:
           cmake -S zmij -B zmij/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
           sudo cmake --build zmij/build --parallel
           sudo cmake --install zmij/build
-          
+
       - name: Build and Install ICU 78.3 from Source
         run: |
           curl -L -o icu4c-78.3-sources.tgz https://github.com/unicode-org/icu/releases/download/release-78.3/icu4c-78.3-sources.tgz
@@ -123,7 +123,7 @@ jobs:
           make -j$(nproc)
           sudo make install
           cd ../..
-          
+
       - name: Patch CMake to use standard FFmpeg libraries
         run: |
           sed -i 's/libavcodec-ladybird/libavcodec/g; s/libavutil-ladybird/libavutil/g; s/libswresample-ladybird/libswresample/g' Meta/CMake/check_for_dependencies.cmake
@@ -138,7 +138,7 @@ jobs:
             -DLLVM_LIBC_INCLUDE_DIR=/usr/local/include \
             -DICU_ROOT=/usr/local \
             -DCMAKE_BUILD_TYPE=Release
-            
+
       - name: Build Binary
         run: cmake --build Build/ladybird --target Ladybird --parallel 2
 
