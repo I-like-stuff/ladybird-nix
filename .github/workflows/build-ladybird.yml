@@ -54,6 +54,18 @@ jobs:
           cmake --build cpptrace/build --parallel
           cmake --install cpptrace/build
 
+      - name: Build and Install simdutf from Source
+        run: |
+          git clone --depth 1 --branch v9.4.0 https://github.com/simdutf/simdutf.git
+          cmake -S simdutf -B simdutf/build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DSIMDUTF_TESTS=OFF \
+            -DSIMDUTF_TOOLS=OFF \
+            -DSIMDUTF_BENCHMARKS=OFF
+          cmake --build simdutf/build --parallel
+          cmake --install simdutf/build
+
       - name: Locate LLVM libc Headers
         run: |
           LLVM_LIBC_INC="/usr/local/include"
