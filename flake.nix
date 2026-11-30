@@ -23,7 +23,7 @@
         # Rust dependencies are vendored separately, so they need their own hash.
         cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
           inherit src;
-          hash = pkgs.lib.fakeHash; # replace after the next run
+          hash = "sha256-dGBk6gt47yAbEIoxzpbEn3+XN2uT8/rRHicQQCDntqo="; # replace after the next run
         };
       });
     };
