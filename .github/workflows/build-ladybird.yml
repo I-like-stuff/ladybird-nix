@@ -43,13 +43,6 @@ jobs:
             libxml2-dev libyaml-cpp-dev nasm ninja-build pkg-config python3-venv \
             qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland \
             tar unzip zip
-            
-      - name: Install CMake 3.30+ (Kitware Repo)
-        run: |
-          wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null | gpg --dearmor - | sudo tee /usr/share/keyrings/kitware-archive-keyring.gpg >/dev/null
-          echo "deb [signed-by=/usr/share/keyrings/kitware-archive-keyring.gpg] https://apt.kitware.com/ubuntu/ $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/kitware.list
-          sudo apt update
-          sudo apt install -y cmake
 
       - name: Install LLVM/Clang 22 (Using Official Script)
         run: |
@@ -63,12 +56,43 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
-      - name: Build and Install cpptrace from Source
+      - name: Install LLVM libc Headers from Source
         run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/llvm/llvm-project.git
+          cd llvm-project
+          git sparse-checkout set libc
+          sudo mkdir -p /usr/local/include/llvm-libc
+          sudo cp -r libc/shared /usr/local/include/llvm-libc/
+          cd ..
+
+      - name: Build and Install mimalloc v2.2.7 from Source
+        run: |
+          git clone --depth 1 --branch v2.2.7 https://github.com/microsoft/mimalloc.git
+          cmake -S mimalloc -B mimalloc/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build mimalloc/build --parallel
+          sudo cmake --install mimalloc/build
+
+      - name: Build and Install fast_float and cpptrace from Source
+        run: |
+          # Build and install fast_float
+          git clone --depth 1 --branch v8.4.0 https://github.com/fastfloat/fast_float.git
+          cmake -S fast_float -B fast_float/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DFASTFLOAT_INSTALL=ON
+          sudo cmake --build fast_float/build --parallel
+          sudo cmake --install fast_float/build
+
+          # Build and install cpptrace
           git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
           cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
           sudo cmake --build cpptrace/build --parallel
           sudo cmake --install cpptrace/build
+
+      - name: Build and Install simdutf from Source
+        run: |
+          git clone --depth 1 --branch v9.4.0 https://github.com/simdutf/simdutf.git
+          cmake -S simdutf -B simdutf/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DSIMDUTF_TESTS=OFF -DSIMDUTF_TOOLS=OFF -DSIMDUTF_BENCHMARKS=OFF
+          sudo cmake --build simdutf/build --parallel
+          sudo cmake --install simdutf/build
 
       - name: Build and Install zmij from Source
         run: |
@@ -82,8 +106,10 @@ jobs:
           cmake -GNinja -S . -B Build/ladybird \
             -DCMAKE_C_COMPILER=clang-22 \
             -DCMAKE_CXX_COMPILER=clang++-22 \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DLLVM_LIBC_INCLUDE_DIR=/usr/lib/llvm-22/include
+            -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
+            -DLLVM_LIBC_INCLUDE_DIR=/usr/local/include \
+            -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Binary
         run: cmake --build Build/ladybird --target Ladybird --parallel 2
