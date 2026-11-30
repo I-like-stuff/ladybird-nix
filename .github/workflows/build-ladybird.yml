@@ -113,7 +113,17 @@ jobs:
           cmake -S zmij -B zmij/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
           sudo cmake --build zmij/build --parallel
           sudo cmake --install zmij/build
-
+          
+      - name: Build and Install ICU 78.3 from Source
+        run: |
+          curl -L -o icu4c-78.3-sources.tgz https://github.com/unicode-org/icu/releases/download/release-78.3/icu4c-78.3-sources.tgz
+          tar -xzf icu4c-78.3-sources.tgz
+          cd icu/source
+          ./configure --prefix=/usr/local
+          make -j$(nproc)
+          sudo make install
+          cd ../..
+          
       - name: Patch CMake to use standard FFmpeg libraries
         run: |
           sed -i 's/libavcodec-ladybird/libavcodec/g; s/libavutil-ladybird/libavutil/g; s/libswresample-ladybird/libswresample/g' Meta/CMake/check_for_dependencies.cmake
@@ -126,8 +136,9 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
             -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
             -DLLVM_LIBC_INCLUDE_DIR=/usr/local/include \
+            -DICU_ROOT=/usr/local \
             -DCMAKE_BUILD_TYPE=Release
-
+            
       - name: Build Binary
         run: cmake --build Build/ladybird --target Ladybird --parallel 2
 
