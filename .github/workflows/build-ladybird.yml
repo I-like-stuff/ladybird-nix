@@ -45,6 +45,20 @@ jobs:
           cmake --build cpptrace/build --parallel
           cmake --install cpptrace/build
 
+      - name: Locate LLVM libc Headers
+        run: |
+          # Find the directory containing llvm-libc/shared/math.h
+          LLVM_LIBC_INC=$(find /usr -path "*/llvm-libc/shared/math.h" 2>/dev/null | head -n 1 | xargs dirname)
+          
+          if [ -z "$LLVM_LIBC_INC" ]; then
+            echo "Error: Could not find llvm-libc/shared/math.h"
+            exit 1
+          fi
+          
+          echo "Found LLVM libc headers at: $LLVM_LIBC_INC"
+          # Save the path for the next step
+          echo "LLVM_LIBC_DIR=$LLVM_LIBC_INC" >> $GITHUB_ENV
+
       - name: Configure CMake
         run: |
           cmake -GNinja -S . -B Build/ladybird \
@@ -52,6 +66,7 @@ jobs:
             -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
             -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
             -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
+            -DLLVM_LIBC_INCLUDE_DIR="$LLVM_LIBC_DIR" \
             -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Binary
