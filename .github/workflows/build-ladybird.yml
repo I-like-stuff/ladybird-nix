@@ -61,13 +61,13 @@ jobs:
       - name: Create Deps Directory
         run: mkdir -p ${{ env.DEPS_PREFIX }}
 
-      # --- Cache the entire deps folder ---
+      # --- Cache the entire deps folder (bumped to v3 for the PIC zmij build) ---
       - name: Cache Custom Dependencies
         id: cache-deps
         uses: actions/cache@v4
         with:
           path: ${{ env.DEPS_PREFIX }}
-          key: custom-deps-v2-${{ runner.os }}
+          key: custom-deps-v3-${{ runner.os }}
 
       # --- Build Steps (Skipped if cached) ---
       - name: Build and Install libpng with APNG
@@ -79,7 +79,7 @@ jobs:
           gunzip -f libpng-1.6.59-apng.patch.gz
           cd libpng-1.6.59
           patch -p1 < ../libpng-1.6.59-apng.patch
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib
           cmake --build build --parallel
           cmake --install build
           cd ..
@@ -88,7 +88,7 @@ jobs:
         if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch v2.2.7 https://github.com/microsoft/mimalloc.git
-          cmake -S mimalloc -B mimalloc/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib
+          cmake -S mimalloc -B mimalloc/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib
           cmake --build mimalloc/build --parallel
           cmake --install mimalloc/build
 
@@ -96,7 +96,7 @@ jobs:
         if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch v8.4.0 https://github.com/fastfloat/fast_float.git
-          cmake -S fast_float -B fast_float/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib -DFASTFLOAT_INSTALL=ON
+          cmake -S fast_float -B fast_float/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib -DFASTFLOAT_INSTALL=ON
           cmake --build fast_float/build --parallel
           cmake --install fast_float/build
 
@@ -104,7 +104,7 @@ jobs:
         if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
-          cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib
+          cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib
           cmake --build cpptrace/build --parallel
           cmake --install cpptrace/build
 
@@ -112,7 +112,7 @@ jobs:
         if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch v9.4.0 https://github.com/simdutf/simdutf.git
-          cmake -S simdutf -B simdutf/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib \
+          cmake -S simdutf -B simdutf/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib \
             -DSIMDUTF_TESTS=OFF -DSIMDUTF_TOOLS=OFF -DSIMDUTF_BENCHMARKS=OFF
           cmake --build simdutf/build --parallel
           cmake --install simdutf/build
@@ -121,7 +121,7 @@ jobs:
         if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 https://github.com/vitaut/zmij.git
-          cmake -S zmij -B zmij/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib
+          cmake -S zmij -B zmij/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=${{ env.DEPS_PREFIX }} -DCMAKE_INSTALL_LIBDIR=lib
           cmake --build zmij/build --parallel
           cmake --install zmij/build
 
@@ -238,7 +238,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.DEPS_PREFIX }}
-          key: custom-deps-v2-${{ runner.os }}
+          key: custom-deps-v3-${{ runner.os }}
 
       # --- Setup remaining custom files ---
       - name: Install LLVM libc Headers from Source
@@ -247,7 +247,6 @@ jobs:
           cd llvm-project
           git sparse-checkout set libc
           sudo mkdir -p /usr/local/include/llvm-libc
-          # Copy all required libc directories
           sudo cp -r libc/shared /usr/local/include/llvm-libc/
           sudo cp -r libc/src /usr/local/include/llvm-libc/
           sudo cp -r libc/hdr /usr/local/include/llvm-libc/
