@@ -8,6 +8,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
+    env:
+      # Enable ccache for the main Ladybird compilation
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 5G
+
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
@@ -65,6 +70,166 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
+      # --- Cache Custom Dependencies ---
+      - name: Cache mimalloc
+        id: cache-mimalloc
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libmimalloc*
+            /usr/local/include/mimalloc*
+            /usr/local/lib/cmake/mimalloc*
+          key: mimalloc-v2.2.7-${{ runner.os }}
+
+      - name: Cache fast_float
+        id: cache-fastfloat
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/cmake/FastFloat*
+            /usr/local/include/fast_float
+          key: fastfloat-v8.4.0-${{ runner.os }}
+
+      - name: Cache cpptrace
+        id: cache-cpptrace
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libcpptrace*
+            /usr/local/include/cpptrace*
+            /usr/local/lib/cmake/cpptrace*
+          key: cpptrace-v1.0.4-${{ runner.os }}
+
+      - name: Cache simdutf
+        id: cache-simdutf
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libsimdutf*
+            /usr/local/include/simdutf*
+            /usr/local/lib/cmake/simdutf*
+          key: simdutf-v9.4.0-${{ runner.os }}
+
+      - name: Cache zmij
+        id: cache-zmij
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libzmij*
+            /usr/local/include/zmij*
+            /usr/local/lib/cmake/zmij*
+          key: zmij-latest-${{ runner.os }}
+
+      # --- Build Custom Dependencies (if not cached) ---
+      - name: Build and Install mimalloc v2.2.7
+        if: steps.cache-mimalloc.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v2.2.7 https://github.com/microsoft/mimalloc.git
+          cmake -S mimalloc -B mimalloc/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build mimalloc/build --parallel
+          sudo cmake --install mimalloc/build
+
+      - name: Build and Install fast_float
+        if: steps.cache-fastfloat.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v8.4.0 https://github.com/fastfloat/fast_float.git
+          cmake -S fast_float -B fast_float/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DFASTFLOAT_INSTALL=ON
+          sudo cmake --build fast_float/build --parallel
+          sudo cmake --install fast_float/build
+
+      - name: Build and Install cpptrace
+        if: steps.cache-cpptrace.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
+          cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build cpptrace/build --parallel
+          sudo cmake --install cpptrace/build
+
+      - name: Build and Install simdutf
+        if: steps.cache-simdutf.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v9.4.0 https://github.com/simdutf/simdutf.git
+          cmake -S simdutf -B simdutf/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DSIMDUTF_TESTS=OFF -DSIMDUTF_TOOLS=OFF -DSIMDUTF_BENCHMARKS=OFF
+          sudo cmake --build simdutf/build --parallel
+          sudo cmake --install simdutf/build
+
+      - name: Build and Install zmij
+        if: steps.cache-zmij.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/vitaut/zmij.git
+          cmake -S zmij -B zmij/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build zmij/build --parallel
+          sudo cmake --install zmij/build
+
+      # --- Cache and Build Skia ---
+      - name: Cache Skia
+        id: cache-skia
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libskia.a
+            /usr/local/include/skia
+            /usr/local/lib/pkgconfig/skia.pc
+          key: skia-chrome-m148-${{ runner.os }}
+
+      - name: Build and Install Skia 148
+        if: steps.cache-skia.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch chrome/m148 https://skia.googlesource.com/skia.git
+          cd skia
+          python3 tools/git-sync-deps
+          bin/gn gen out/Release --args='
+            is_official_build=true
+            is_component_build=false
+            skia_use_system_freetype2=false
+            skia_use_system_libpng=false
+            skia_use_system_libjpeg_turbo=false
+            skia_use_system_expat=false
+            skia_use_system_icu=false
+            extra_cflags_cc=["-DSKCMS_DLL"]
+          '
+          ninja -C out/Release skia
+          sudo mkdir -p /usr/local/lib /usr/local/include/skia
+          sudo cp out/Release/libskia.a /usr/local/lib/
+          sudo cp -r include/* /usr/local/include/skia/
+          sudo mkdir -p /usr/local/lib/pkgconfig
+          sudo tee /usr/local/lib/pkgconfig/skia.pc > /dev/null <<'EOF'
+          prefix=/usr/local
+          exec_prefix=${prefix}
+          libdir=${prefix}/lib
+          includedir=${prefix}/include/skia
+          Name: skia
+          Description: 2D graphics library
+          Version: 148
+          Libs: -L${libdir} -lskia -lpthread -ldl -lm
+          Cflags: -I${includedir}
+          EOF
+          cd ..
+
+      # --- Cache and Build ICU ---
+      - name: Cache ICU
+        id: cache-icu
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libicu*
+            /usr/local/include/unicode
+            /usr/local/bin/icu*
+          key: icu-78.3-${{ runner.os }}
+
+      - name: Build and Install ICU 78.3
+        if: steps.cache-icu.outputs.cache-hit != 'true'
+        run: |
+          curl -L -o icu4c-78.3-sources.tgz https://github.com/unicode-org/icu/releases/download/release-78.3/icu4c-78.3-sources.tgz
+          tar -xzf icu4c-78.3-sources.tgz
+          cd icu/source
+          ./configure --prefix=/usr/local
+          make -j$(nproc)
+          sudo make install
+          cd ../..
+
+      # --- Other Build Fixes ---
       - name: Install LLVM libc Headers from Source
         run: |
           git clone --depth 1 --filter=blob:none --sparse https://github.com/llvm/llvm-project.git
@@ -78,50 +243,6 @@ jobs:
         run: |
           sudo mkdir -p /usr/local/include/wuffs
           sudo curl -L -o /usr/local/include/wuffs/wuffs-v0.3.c https://raw.githubusercontent.com/google/wuffs/main/release/c/wuffs-v0.3.c
-
-      - name: Build and Install mimalloc v2.2.7 from Source
-        run: |
-          git clone --depth 1 --branch v2.2.7 https://github.com/microsoft/mimalloc.git
-          cmake -S mimalloc -B mimalloc/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
-          sudo cmake --build mimalloc/build --parallel
-          sudo cmake --install mimalloc/build
-
-      - name: Build and Install fast_float and cpptrace from Source
-        run: |
-          git clone --depth 1 --branch v8.4.0 https://github.com/fastfloat/fast_float.git
-          cmake -S fast_float -B fast_float/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DFASTFLOAT_INSTALL=ON
-          sudo cmake --build fast_float/build --parallel
-          sudo cmake --install fast_float/build
-
-          git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
-          cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
-          sudo cmake --build cpptrace/build --parallel
-          sudo cmake --install cpptrace/build
-
-      - name: Build and Install simdutf from Source
-        run: |
-          git clone --depth 1 --branch v9.4.0 https://github.com/simdutf/simdutf.git
-          cmake -S simdutf -B simdutf/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
-            -DSIMDUTF_TESTS=OFF -DSIMDUTF_TOOLS=OFF -DSIMDUTF_BENCHMARKS=OFF
-          sudo cmake --build simdutf/build --parallel
-          sudo cmake --install simdutf/build
-
-      - name: Build and Install zmij from Source
-        run: |
-          git clone --depth 1 https://github.com/vitaut/zmij.git
-          cmake -S zmij -B zmij/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
-          sudo cmake --build zmij/build --parallel
-          sudo cmake --install zmij/build
-
-      - name: Build and Install ICU 78.3 from Source
-        run: |
-          curl -L -o icu4c-78.3-sources.tgz https://github.com/unicode-org/icu/releases/download/release-78.3/icu4c-78.3-sources.tgz
-          tar -xzf icu4c-78.3-sources.tgz
-          cd icu/source
-          ./configure --prefix=/usr/local
-          make -j$(nproc)
-          sudo make install
-          cd ../..
 
       - name: Create angle.pc for pkg-config
         run: |
@@ -142,59 +263,45 @@ jobs:
         run: |
           sed -i 's/libavcodec-ladybird/libavcodec/g; s/libavutil-ladybird/libavutil/g; s/libswresample-ladybird/libswresample/g' Meta/CMake/check_for_dependencies.cmake
 
-      # --- OPTION 2: Build and Install Skia 148 from Source ---
-      - name: Build and Install Skia 148 from Source
+      - name: Download HSTS Preload Data
         run: |
-          # 1. Clone the exact Skia branch (m148)
-          git clone --depth 1 --branch chrome/m148 https://skia.googlesource.com/skia.git
-          cd skia
-          python3 tools/git-sync-deps
+          mkdir -p Build/caches/HSTSPreload
+          curl -L -o Build/caches/HSTSPreload/transport_security_state_static.json \
+            https://raw.githubusercontent.com/chromium/chromium/main/net/http/transport_security_state_static.json
 
-          # 2. Configure with GN using the required SKCMS_DLL flag
-          #    and disabling system libs to ensure a self-contained build.
-          bin/gn gen out/Release --args='
-            is_official_build=true
-            is_component_build=false
-            skia_use_system_freetype2=false
-            skia_use_system_libpng=false
-            skia_use_system_libjpeg_turbo=false
-            skia_use_system_expat=false
-            skia_use_system_icu=false
-            extra_cflags_cc=["-DSKCMS_DLL"]
-          '
+      # --- Main Build Cache (ccache and CMake build directory) ---
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-ladybird-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            ccache-ladybird-${{ runner.os }}-
 
-          # 3. Build and install
-          ninja -C out/Release skia
-          sudo mkdir -p /usr/local/lib /usr/local/include/skia
-          sudo cp out/Release/libskia.a /usr/local/lib/
-          sudo cp -r include/* /usr/local/include/skia/
+      - name: Cache CMake Build Directory
+        id: cache-cmake-build
+        uses: actions/cache@v4
+        with:
+          path: Build/ladybird
+          key: cmake-build-ladybird-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'Meta/CMake/**') }}
+          restore-keys: |
+            cmake-build-ladybird-${{ runner.os }}-
 
-          # 4. Create the pkg-config file so CMake can find Skia
-          sudo mkdir -p /usr/local/lib/pkgconfig
-          sudo tee /usr/local/lib/pkgconfig/skia.pc > /dev/null <<'EOF'
-          prefix=/usr/local
-          exec_prefix=${prefix}
-          libdir=${prefix}/lib
-          includedir=${prefix}/include/skia
-          Name: skia
-          Description: 2D graphics library
-          Version: 148
-          Libs: -L${libdir} -lskia -lpthread -ldl -lm
-          Cflags: -I${includedir}
-          EOF
-          cd ..
-      # ---------------------------------------------------------
-
+      # --- Configure and Build Ladybird ---
       - name: Configure CMake
         run: |
           cmake -GNinja -S . -B Build/ladybird \
             -DCMAKE_C_COMPILER=clang-22 \
             -DCMAKE_CXX_COMPILER=clang++-22 \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
             -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
             -DLLVM_LIBC_INCLUDE_DIR=/usr/local/include \
             -DICU_ROOT=/usr/local \
-            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLADYBIRD_CACHE_DIR="${{ github.workspace }}/Build/caches" \
+            -DENABLE_NETWORK_DOWNLOADS=OFF
 
       - name: Build Binary
         run: cmake --build Build/ladybird --target Ladybird --parallel 2
