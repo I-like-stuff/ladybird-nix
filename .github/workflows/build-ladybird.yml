@@ -137,13 +137,19 @@ jobs:
       - name: Build and Install libpng with APNG
         if: steps.cache-libpng.outputs.cache-hit != 'true'
         run: |
-          # Download the source and the official APNG patch
+          # Download source
           curl -L -o libpng-1.6.59.tar.gz https://github.com/pnggroup/libpng/archive/v1.6.59/libpng-1.6.59.tar.gz
           tar -xzf libpng-1.6.59.tar.gz
-          curl -L -o libpng-1.6.59-apng.patch https://download.sourceforge.net/libpng-apng/libpng-1.6.59-apng.patch.gz || curl -L -o libpng-1.6.59-apng.patch https://downloads.sourceforge.net/project/libpng-apng/libpng16/1.6.59/libpng-1.6.59-apng.patch.gz
+          
+          # Download APNG patch from SourceForge (direct link)
+          curl -L -o libpng-1.6.59-apng.patch.gz "https://downloads.sourceforge.net/project/libpng-apng/libpng16/1.6.59/libpng-1.6.59-apng.patch.gz"
+          
+          # Apply patch
           gunzip -f libpng-1.6.59-apng.patch.gz
           cd libpng-1.6.59
           patch -p1 < ../libpng-1.6.59-apng.patch
+          
+          # Build and install
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
           cmake --build build --parallel
           sudo cmake --install build
