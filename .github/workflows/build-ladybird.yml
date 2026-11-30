@@ -1,27 +1,45 @@
 name: Build Ladybird 2026.48.2
 
 on:
-  workflow_dispatch:   # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 360  # 6 hour max (free tier limit)
+    timeout-minutes: 360
 
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
         with:
           repository: LadybirdBrowser/ladybird
-          ref: '2026.48.2'   # Build exactly the tag you requested
+          ref: '2026.48.2'
           fetch-depth: 1
+
+      - name: Enable Universe Repository
+        run: |
+          sudo add-apt-repository universe -y
+          sudo apt update
 
       - name: Install Core Dependencies
         run: |
-          sudo apt update
           sudo apt install -y autoconf autoconf-archive automake build-essential ccache curl fonts-liberation2 git glslang-tools libdrm-dev libgl1-mesa-dev libncurses-dev libpulse-dev libtool libwayland-dev libxcb-icccm4-dev nasm ninja-build pkg-config python3-venv qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland tar unzip zip \
-          libedit-dev libmimalloc-dev libcpptrace-dev libfast-float-dev
-    
+          libedit-dev libmimalloc-dev
+
+      - name: Build and Install cpptrace from Source
+        run: |
+          git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
+          cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build cpptrace/build --parallel
+          sudo cmake --install cpptrace/build
+
+      - name: Build and Install fast_float from Source
+        run: |
+          git clone --depth 1 --branch v8.2.3 https://github.com/fastfloat/fast_float.git
+          cmake -S fast_float -B fast_float/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build fast_float/build --parallel
+          sudo cmake --install fast_float/build
+
       - name: Install CMake 3.30+ (Kitware Repo)
         run: |
           wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null | gpg --dearmor - | sudo tee /usr/share/keyrings/kitware-archive-keyring.gpg >/dev/null
@@ -29,18 +47,17 @@ jobs:
           sudo apt update
           sudo apt install -y cmake
 
-      - name: Install LLVM/Clang 22
+      - name: Install LLVM/Clang 22 (Using Official Script)
         run: |
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
           sudo ./llvm.sh 22
-          # The script only installs the base clang-22 package. Install the rest explicitly.
           sudo apt install -y clangd-22 clang-tools-22 clang-format-22 clang-tidy-22 lld-22
-     
+
       - name: Install Rust Toolchain
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-          source $HOME/.cargo/env
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
       - name: Configure CMake
         run: |
