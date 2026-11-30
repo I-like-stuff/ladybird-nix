@@ -10,7 +10,7 @@ jobs:
     
     container:
       image: ghcr.io/ladybirdbrowser/ladybird-ci:2026.08.13
-      options: --memory=12g --memory-swap=12g
+      options: --privileged
 
     steps:
       - name: Checkout Source Code
@@ -20,99 +20,32 @@ jobs:
           ref: '2026.48.2'
           fetch-depth: 1
 
-      - name: Increase Swap Space
+      - name: Setup Swap Space
         run: |
-          rm -f /swapfile
           dd if=/dev/zero of=/swapfile bs=1M count=6144
           chmod 600 /swapfile
-          mkswap /swapfile
+          # Use -f to force format despite the Docker overlayfs "mounted" error
+          mkswap -f /swapfile
           swapon /swapfile
-          swapon --show
 
-      - name: Install Missing Dependencies
+      - name: Build Ladybird using Official Script
         run: |
-          apt-get update
-          apt-get install -y libedit-dev libncurses-dev
+          # The CI image already has clang and all dependencies.
+          # The official script handles the CMake configuration perfectly.
+          export CC=/usr/bin/clang
+          export CXX=/usr/bin/clang++
+          ./Meta/ladybird.py build
 
-      - name: Install LLVM libc Headers from Source
+      - name: Locate Binary
         run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/llvm/llvm-project.git
-          cd llvm-project
-          git sparse-checkout set libc
-          mkdir -p /usr/local/include/llvm-libc
-          cp -r libc/shared /usr/local/include/llvm-libc/
-          cd ..
-
-      - name: Build and Install mimalloc v2.2.7 from Source
-        run: |
-          git clone --depth 1 --branch v2.2.7 https://github.com/microsoft/mimalloc.git
-          cmake -S mimalloc -B mimalloc/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
-          cmake --build mimalloc/build --parallel
-          cmake --install mimalloc/build
-
-      - name: Build and Install fast_float and cpptrace from Source
-        run: |
-          # Build and install fast_float
-          git clone --depth 1 --branch v8.4.0 https://github.com/fastfloat/fast_float.git
-          cmake -S fast_float -B fast_float/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DFASTFLOAT_INSTALL=ON
-          cmake --build fast_float/build --parallel
-          cmake --install fast_float/build
-
-          # Build and install cpptrace
-          git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
-          cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
-          cmake --build cpptrace/build --parallel
-          cmake --install cpptrace/build
-
-      - name: Build and Install simdutf from Source
-        run: |
-          git clone --depth 1 --branch v9.4.0 https://github.com/simdutf/simdutf.git
-          cmake -S simdutf -B simdutf/build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=/usr/local \
-            -DSIMDUTF_TESTS=OFF \
-            -DSIMDUTF_TOOLS=OFF \
-            -DSIMDUTF_BENCHMARKS=OFF
-          cmake --build simdutf/build --parallel
-          cmake --install simdutf/build
-
-      - name: Build and Install zmij from Source
-        run: |
-          git clone --depth 1 https://github.com/vitaut/zmij.git
-          cmake -S zmij -B zmij/build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=/usr/local
-          cmake --build zmij/build --parallel
-          cmake --install zmij/build
-
-      - name: Locate LLVM libc Headers
-        run: |
-          LLVM_LIBC_INC="/usr/local/include"
-          echo "Using LLVM libc headers at: $LLVM_LIBC_INC"
-          echo "LLVM_LIBC_DIR=$LLVM_LIBC_INC" >> $GITHUB_ENV
-
-      - name: Configure CMake
-        run: |
-          cmake -GNinja -S . -B Build/ladybird \
-            -DCMAKE_C_COMPILER=/usr/bin/clang \
-            -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
-            -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
-            -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
-            -DLLVM_LIBC_INCLUDE_DIR="$LLVM_LIBC_DIR" \
-            -DCMAKE_BUILD_TYPE=Release
-
-      - name: Check CMake Config Result
-        if: failure()
-        run: |
-          echo "CMake configuration failed. Checking for OOM or errors."
-          cat Build/ladybird/CMakeFiles/CMakeError.log || true
-
-      - name: Build Binary
-        run: cmake --build Build/ladybird --target Ladybird --parallel 2
+          echo "Searching for the compiled binary..."
+          find Build -name "Ladybird" -type f
 
       - name: Upload Binary Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ladybird-binary
-          path: Build/ladybird/bin/Ladybird
+          # Ladybird.py builds to Build/release by default
+          path: Build/release/bin/Ladybird
           retention-days: 5
+          if-no-files-found: error
