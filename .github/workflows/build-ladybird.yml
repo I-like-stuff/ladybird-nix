@@ -61,7 +61,7 @@ jobs:
       - name: Create Deps Directory
         run: mkdir -p ${{ env.DEPS_PREFIX }}
 
-      # --- Cache the entire deps folder (bumped to v3 for the PIC zmij build) ---
+      # --- Cache the entire deps folder ---
       - name: Cache Custom Dependencies
         id: cache-deps
         uses: actions/cache@v4
@@ -239,6 +239,13 @@ jobs:
         with:
           path: ${{ env.DEPS_PREFIX }}
           key: custom-deps-v3-${{ runner.os }}
+
+      # --- Fix Skia Include Paths for internal headers ---
+      - name: Fix Skia Include Paths
+        run: |
+          # Duplicate the skia headers into an 'include' folder to satisfy internal "#include "include/core/..." directives.
+          mkdir -p ${{ env.DEPS_PREFIX }}/include/skia/include
+          cp -r ${{ env.DEPS_PREFIX }}/include/skia/* ${{ env.DEPS_PREFIX }}/include/skia/include/
 
       # --- Setup remaining custom files ---
       - name: Install LLVM libc Headers from Source
