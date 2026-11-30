@@ -37,7 +37,7 @@ jobs:
           libedit-dev libmimalloc-dev libbacktrace-dev libfast-float-dev \
           libcurl4-openssl-dev libegl1-mesa-dev libssl-dev libstdc++-14-dev \
           libllvmlibc-22-dev libsimdutf-dev \
-          libharfbuzz-dev
+          libharfbuzz-dev libjpeg-dev
 
       - name: Install CMake 3.30+ (Kitware Repo)
         run: |
