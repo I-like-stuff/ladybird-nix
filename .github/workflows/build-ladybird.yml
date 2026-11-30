@@ -7,10 +7,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 360
-    
-    container:
-      image: ghcr.io/ladybirdbrowser/ladybird-ci:2026.08.13
-      options: --privileged
 
     steps:
       - name: Checkout Source Code
@@ -20,32 +16,76 @@ jobs:
           ref: '2026.48.2'
           fetch-depth: 1
 
-      - name: Setup Swap Space
+      - name: Increase Swap Space
         run: |
-          dd if=/dev/zero of=/swapfile bs=1M count=6144
-          chmod 600 /swapfile
-          # Use -f to force format despite the Docker overlayfs "mounted" error
-          mkswap -f /swapfile
-          swapon /swapfile
+          sudo swapoff -a
+          sudo rm -f /swapfile
+          sudo dd if=/dev/zero of=/swapfile bs=1M count=6144
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          sudo swapon --show
 
-      - name: Build Ladybird using Official Script
+      - name: Enable Universe Repository
         run: |
-          # The CI image already has clang and all dependencies.
-          # The official script handles the CMake configuration perfectly.
-          export CC=/usr/bin/clang
-          export CXX=/usr/bin/clang++
-          ./Meta/ladybird.py build
+          sudo add-apt-repository universe -y
+          sudo apt update
 
-      - name: Locate Binary
+      - name: Install Dependencies
         run: |
-          echo "Searching for the compiled binary..."
-          find Build -name "Ladybird" -type f
+          sudo apt install -y autoconf autoconf-archive automake build-essential ccache cmake curl fonts-liberation2 git glslang-tools libdrm-dev libgl1-mesa-dev libncurses-dev libpulse-dev libtool libwayland-dev libxcb-icccm4-dev nasm ninja-build pkg-config python3-venv qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland tar unzip zip \
+          libedit-dev libmimalloc-dev libbacktrace-dev libfast-float-dev \
+          libcurl4-openssl-dev libegl1-mesa-dev libssl-dev libstdc++-14-dev \
+          libllvmlibc-22-dev libsimdutf-dev \
+          libharfbuzz-dev
+
+      - name: Install CMake 3.30+ (Kitware Repo)
+        run: |
+          wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null | gpg --dearmor - | sudo tee /usr/share/keyrings/kitware-archive-keyring.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/kitware-archive-keyring.gpg] https://apt.kitware.com/ubuntu/ $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/kitware.list
+          sudo apt update
+          sudo apt install -y cmake
+
+      - name: Install LLVM/Clang 22 (Using Official Script)
+        run: |
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 22
+          sudo apt install -y clangd-22 clang-tools-22 clang-format-22 clang-tidy-22 lld-22
+
+      - name: Install Rust Toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
+      - name: Build and Install cpptrace from Source
+        run: |
+          git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
+          cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build cpptrace/build --parallel
+          sudo cmake --install cpptrace/build
+
+      - name: Build and Install zmij from Source
+        run: |
+          git clone --depth 1 https://github.com/vitaut/zmij.git
+          cmake -S zmij -B zmij/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build zmij/build --parallel
+          sudo cmake --install zmij/build
+
+      - name: Configure CMake
+        run: |
+          cmake -GNinja -S . -B Build/ladybird \
+            -DCMAKE_C_COMPILER=clang-22 \
+            -DCMAKE_CXX_COMPILER=clang++-22 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_LIBC_INCLUDE_DIR=/usr/lib/llvm-22/include
+
+      - name: Build Binary
+        run: cmake --build Build/ladybird --target Ladybird --parallel 2
 
       - name: Upload Binary Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ladybird-binary
-          # Ladybird.py builds to Build/release by default
-          path: Build/release/bin/Ladybird
+          path: Build/ladybird/bin/Ladybird
           retention-days: 5
-          if-no-files-found: error
