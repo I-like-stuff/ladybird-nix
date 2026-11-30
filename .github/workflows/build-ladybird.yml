@@ -28,13 +28,14 @@ jobs:
           sudo apt update
           sudo apt install -y cmake
 
-      - name: Install LLVM/Clang 22 (LLVM Repo)
+      - name: Install LLVM/Clang 22
         run: |
-          sudo wget -O /usr/share/keyrings/llvm-snapshot.gpg.key https://apt.llvm.org/llvm-snapshot.gpg.key
-          echo "deb [signed-by=/usr/share/keyrings/llvm-snapshot.gpg.key] https://apt.llvm.org/$(lsb_release -sc)/ llvm-toolchain-$(lsb_release -sc)-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
-          sudo apt update
-          sudo apt install -y clang-22 clangd-22 clang-tools-22 clang-format-22 clang-tidy-22 lld-22
-
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 22
+          # The script only installs the base clang-22 package. Install the rest explicitly.
+          sudo apt install -y clangd-22 clang-tools-22 clang-format-22 clang-tidy-22 lld-22
+     
       - name: Install Rust Toolchain
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
