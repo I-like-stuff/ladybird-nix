@@ -22,7 +22,16 @@ jobs:
       - name: Install Missing Dependencies
         run: |
           apt-get update
-          apt-get install -y libedit-dev libncurses-dev libllvmlibc-21-dev
+          apt-get install -y libedit-dev libncurses-dev
+
+      - name: Install LLVM libc Headers from Source
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/llvm/llvm-project.git
+          cd llvm-project
+          git sparse-checkout set libc
+          mkdir -p /usr/local/include/llvm-libc
+          cp -r libc/shared /usr/local/include/llvm-libc/
+          cd ..
 
       - name: Build and Install mimalloc v2.2.7 from Source
         run: |
@@ -47,16 +56,8 @@ jobs:
 
       - name: Locate LLVM libc Headers
         run: |
-          # Search the entire filesystem for the header
-          LLVM_LIBC_FILE=$(find / -path "*/llvm-libc/shared/math.h" 2>/dev/null | head -n 1)
-          
-          if [ -z "$LLVM_LIBC_FILE" ]; then
-            echo "Error: Could not find llvm-libc/shared/math.h even after installation."
-            exit 1
-          fi
-          
-          LLVM_LIBC_INC=$(dirname "$LLVM_LIBC_FILE")
-          echo "Found LLVM libc headers at: $LLVM_LIBC_INC"
+          LLVM_LIBC_INC="/usr/local/include"
+          echo "Using LLVM libc headers at: $LLVM_LIBC_INC"
           echo "LLVM_LIBC_DIR=$LLVM_LIBC_INC" >> $GITHUB_ENV
 
       - name: Configure CMake
