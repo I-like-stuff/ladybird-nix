@@ -54,6 +54,13 @@ jobs:
           sudo cmake --build cpptrace/build --parallel
           sudo cmake --install cpptrace/build
 
+      - name: Build and Install zmij from Source
+        run: |
+          git clone --depth 1 https://github.com/vitaut/zmij.git
+          cmake -S zmij -B zmij/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build zmij/build --parallel
+          sudo cmake --install zmij/build
+          
       - name: Configure CMake
         run: |
           cmake -GNinja -S . -B Build/ladybird \
