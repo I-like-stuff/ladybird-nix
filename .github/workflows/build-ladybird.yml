@@ -42,7 +42,8 @@ jobs:
             libtommath-dev libtool libwayland-dev libwebp-dev libwebpdemux2 libwoff-dev \
             libxcb-icccm4-dev libxml2-dev libyaml-cpp-dev nasm ninja-build pkg-config \
             python3-venv qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools \
-            qt6-wayland tar unzip zip
+            qt6-wayland tar unzip zip \
+            libavcodec-dev libavformat-dev libavutil-dev
 
       - name: Install CMake 3.30+ (Kitware Repo)
         run: |
@@ -112,6 +113,10 @@ jobs:
           cmake -S zmij -B zmij/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
           sudo cmake --build zmij/build --parallel
           sudo cmake --install zmij/build
+
+      - name: Patch CMake to use standard FFmpeg libraries
+        run: |
+          sed -i 's/libavcodec-ladybird/libavcodec/g; s/libavutil-ladybird/libavutil/g; s/libswresample-ladybird/libswresample/g' Meta/CMake/check_for_dependencies.cmake
 
       - name: Configure CMake
         run: |
