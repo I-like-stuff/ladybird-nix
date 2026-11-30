@@ -19,11 +19,18 @@ jobs:
           ref: '2026.48.2'
           fetch-depth: 1
 
+      - name: Install Missing Dependencies
+        run: |
+          apt-get update
+          apt-get install -y libedit-dev libncurses-dev
+
       - name: Configure CMake
         run: |
           cmake -GNinja -S . -B Build/ladybird \
             -DCMAKE_C_COMPILER=/usr/bin/clang \
             -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
+            -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
             -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Binary
