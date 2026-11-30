@@ -24,7 +24,7 @@ jobs:
       - name: Install Core Dependencies (Official List + Extras)
         run: |
           sudo apt install -y autoconf autoconf-archive automake build-essential ccache cmake curl fonts-liberation2 git glslang-tools libdrm-dev libgl1-mesa-dev libncurses-dev libpulse-dev libtool libwayland-dev libxcb-icccm4-dev nasm ninja-build pkg-config python3-venv qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland tar unzip zip \
-          libedit-dev libmimalloc-dev libbacktrace-dev libcpptrace-dev libfast-float-dev
+          libedit-dev libmimalloc-dev libbacktrace-dev libfast-float-dev
 
       - name: Install CMake 3.30+ (Kitware Repo)
         run: |
@@ -44,6 +44,15 @@ jobs:
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
+      # --- ADDED: Build and Install cpptrace from source ---
+      - name: Build and Install cpptrace
+        run: |
+          git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
+          cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+          sudo cmake --build cpptrace/build --parallel
+          sudo cmake --install cpptrace/build
+      # ------------------------------------------------------
 
       - name: Configure CMake
         run: |
