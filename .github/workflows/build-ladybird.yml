@@ -38,10 +38,11 @@ jobs:
             fonts-liberation2 git glslang-tools libavif-dev libboost-all-dev libbrotli-dev \
             libcurl4-openssl-dev libdrm-dev libegl1-mesa-dev libedit-dev libfontconfig1-dev \
             libfreetype-dev libgl1-mesa-dev libharfbuzz-dev libicu-dev libjpeg-dev \
-            libncurses-dev libpng-dev libpulse-dev libsqlite3-dev libssl-dev libtommath-dev \
-            libtool libwayland-dev libwebp-dev libwebpdemux2 libxcb-icccm4-dev libxml2-dev \
-            libyaml-cpp-dev nasm ninja-build pkg-config python3-venv qt6-base-private-dev \
-            qt6-positioning-dev qt6-tools-dev-tools qt6-wayland sdl3-dev tar unzip zip
+            libncurses-dev libpng-dev libpulse-dev libsdl3-dev libsqlite3-dev libssl-dev \
+            libtommath-dev libtool libwayland-dev libwebp-dev libwebpdemux2 libxcb-icccm4-dev \
+            libxml2-dev libyaml-cpp-dev nasm ninja-build pkg-config python3-venv \
+            qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland \
+            tar unzip zip
             
       - name: Install CMake 3.30+ (Kitware Repo)
         run: |
