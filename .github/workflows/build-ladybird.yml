@@ -24,8 +24,10 @@ jobs:
       - name: Install Core Dependencies (Official List + Extras)
         run: |
           sudo apt install -y autoconf autoconf-archive automake build-essential ccache cmake curl fonts-liberation2 git glslang-tools libdrm-dev libgl1-mesa-dev libncurses-dev libpulse-dev libtool libwayland-dev libxcb-icccm4-dev nasm ninja-build pkg-config python3-venv qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland tar unzip zip \
-          libedit-dev libmimalloc-dev libbacktrace-dev libfast-float-dev
-
+          libedit-dev libmimalloc-dev libbacktrace-dev libfast-float-dev \
+          libcurl4-openssl-dev libegl1-mesa-dev libssl-dev libstdc++-14-dev \
+          libllvmlibc-22-dev
+          
       - name: Install CMake 3.30+ (Kitware Repo)
         run: |
           wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null | gpg --dearmor - | sudo tee /usr/share/keyrings/kitware-archive-keyring.gpg >/dev/null
