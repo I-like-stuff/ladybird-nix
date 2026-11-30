@@ -44,6 +44,13 @@ jobs:
             qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland \
             tar unzip zip
 
+      - name: Install CMake 3.30+ (Kitware Repo)
+        run: |
+          wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null | gpg --dearmor - | sudo tee /usr/share/keyrings/kitware-archive-keyring.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/kitware-archive-keyring.gpg] https://apt.kitware.com/ubuntu/ $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/kitware.list
+          sudo apt update
+          sudo apt install -y cmake
+
       - name: Install LLVM/Clang 22 (Using Official Script)
         run: |
           wget https://apt.llvm.org/llvm.sh
@@ -64,6 +71,11 @@ jobs:
           sudo mkdir -p /usr/local/include/llvm-libc
           sudo cp -r libc/shared /usr/local/include/llvm-libc/
           cd ..
+
+      - name: Install Wuffs Header
+        run: |
+          sudo mkdir -p /usr/local/include/wuffs
+          sudo curl -L -o /usr/local/include/wuffs/wuffs-v0.3.c https://raw.githubusercontent.com/google/wuffs/main/release/c/wuffs-v0.3.c
 
       - name: Build and Install mimalloc v2.2.7 from Source
         run: |
