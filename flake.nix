@@ -7,15 +7,23 @@
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
+
+      src = pkgs.fetchFromGitHub {
+        owner = "LadybirdBrowser";
+        repo = "ladybird";
+        tag = "2026.48.1";
+        hash = "sha256-dGBk6gt47yAbEIoxzpbEn3+XN2uT8/rRHicQQCDntqo=";
+      };
     in
     {
-      packages.${system}.default = pkgs.ladybird.overrideAttrs (_: {
+      packages.${system}.default = pkgs.ladybird.overrideAttrs (old: {
         version = "2026.48.1";
-        src = pkgs.fetchFromGitHub {
-          owner = "LadybirdBrowser";
-          repo = "ladybird";
-          tag = "2026.48.1";
-          hash = pkgs.lib.fakeHash; # replace after the first run
+        inherit src;
+
+        # Rust dependencies are vendored separately, so they need their own hash.
+        cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
+          inherit src;
+          hash = pkgs.lib.fakeHash; # replace after the next run
         };
       });
     };
