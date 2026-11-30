@@ -247,9 +247,11 @@ jobs:
           cd llvm-project
           git sparse-checkout set libc
           sudo mkdir -p /usr/local/include/llvm-libc
-          # Copy both shared and src directories
+          # Copy all required libc directories
           sudo cp -r libc/shared /usr/local/include/llvm-libc/
           sudo cp -r libc/src /usr/local/include/llvm-libc/
+          sudo cp -r libc/hdr /usr/local/include/llvm-libc/
+          sudo cp -r libc/include /usr/local/include/llvm-libc/
           cd ..
 
       - name: Install Wuffs Header
