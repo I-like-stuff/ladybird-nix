@@ -36,7 +36,7 @@ jobs:
           sudo apt install -y \
             autoconf autoconf-archive automake build-essential ccache cmake curl \
             fonts-liberation2 git glslang-tools libavif-dev libboost-all-dev libbrotli-dev \
-            libcurl4-openssl-dev libdrm-dev libegl1-mesa-dev libedit-dev libfontconfig1-dev \
+            libcurl4-openssl-dev libdrm-dev libegl1-mesa-dev libgles2-mesa-dev libedit-dev libfontconfig1-dev \
             libfreetype-dev libgl1-mesa-dev libharfbuzz-dev libicu-dev libjpeg-dev \
             libncurses-dev libpng-dev libpulse-dev libsdl3-dev libsimdjson-dev libsqlite3-dev \
             libssl-dev libtommath-dev libtool libvulkan-dev libvulkan-memory-allocator-dev \
@@ -44,6 +44,22 @@ jobs:
             libxml2-dev libyaml-cpp-dev nasm ninja-build pkg-config python3-venv \
             qt6-base-private-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland \
             tar unzip zip libavcodec-dev libavformat-dev libavutil-dev
+
+      - name: Create angle.pc for pkg-config
+        run: |
+          sudo mkdir -p /usr/lib/x86_64-linux-gnu/pkgconfig
+          sudo tee /usr/lib/x86_64-linux-gnu/pkgconfig/angle.pc > /dev/null <<'EOF'
+          prefix=/usr
+          exec_prefix=${prefix}
+          libdir=${prefix}/lib/x86_64-linux-gnu
+          includedir=${prefix}/include
+
+          Name: angle
+          Description: A conformant OpenGL ES implementation for Linux.
+          Version: 7258
+          Libs: -L${libdir} -lEGL -lGLESv2
+          Cflags: -I${includedir}
+          EOF
 
       - name: Install CMake 3.30+ (Kitware Repo)
         run: |
@@ -87,13 +103,13 @@ jobs:
 
       - name: Build and Install fast_float and cpptrace from Source
         run: |
-          # Build and install fast_float
+          # fast_float
           git clone --depth 1 --branch v8.4.0 https://github.com/fastfloat/fast_float.git
           cmake -S fast_float -B fast_float/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DFASTFLOAT_INSTALL=ON
           sudo cmake --build fast_float/build --parallel
           sudo cmake --install fast_float/build
 
-          # Build and install cpptrace
+          # cpptrace
           git clone --depth 1 --branch v1.0.4 https://github.com/jeremy-rifkin/cpptrace.git
           cmake -S cpptrace -B cpptrace/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
           sudo cmake --build cpptrace/build --parallel
