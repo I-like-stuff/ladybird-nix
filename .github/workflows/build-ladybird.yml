@@ -243,20 +243,21 @@ jobs:
       # --- Fix Skia Include Paths for internal headers ---
       - name: Fix Skia Include Paths
         run: |
-          # Clone Skia to get the missing modules/ and src/ directories
           git clone --depth 1 --branch chrome/m148 https://skia.googlesource.com/skia.git
           cd skia
-          
-          # Copy the missing directories
           cp -r modules ${{ env.DEPS_PREFIX }}/include/skia/
           cp -r src ${{ env.DEPS_PREFIX }}/include/skia/
-          
-          # Create nested 'include' folder for "include/core/..." directives
           mkdir -p ${{ env.DEPS_PREFIX }}/include/skia/include
           cp -r include/* ${{ env.DEPS_PREFIX }}/include/skia/include/
           cp -r modules ${{ env.DEPS_PREFIX }}/include/skia/include/
           cp -r src ${{ env.DEPS_PREFIX }}/include/skia/include/
           cd ..
+
+      - name: Install ANGLE Headers
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/angle/angle
+          mkdir -p ${{ env.DEPS_PREFIX }}/include
+          cp -r angle/include/* ${{ env.DEPS_PREFIX }}/include/
 
       # --- Setup remaining custom files ---
       - name: Install LLVM libc Headers from Source
@@ -301,14 +302,20 @@ jobs:
           curl -L -o Build/caches/HSTSPreload/transport_security_state_static.json \
             https://raw.githubusercontent.com/chromium/chromium/main/net/http/transport_security_state_static.json
 
-      # --- ccache for main build ---
-      - name: Cache ccache
+      # --- CACHING UPGRADES ---
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ runner.os }}-ladybird
+          max-size: 5G
+
+      - name: Cache CMake Build Directory
         uses: actions/cache@v4
         with:
-          path: ${{ env.CCACHE_DIR }}
-          key: ccache-ladybird-${{ runner.os }}-${{ github.sha }}
+          path: Build/ladybird
+          key: cmake-build-ladybird-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'Meta/CMake/**') }}
           restore-keys: |
-            ccache-ladybird-${{ runner.os }}-
+            cmake-build-ladybird-${{ runner.os }}-
 
       # --- Compile Ladybird ---
       - name: Configure CMake
@@ -318,8 +325,8 @@ jobs:
           cmake -GNinja -S . -B Build/ladybird \
             -DCMAKE_C_COMPILER=clang-22 \
             -DCMAKE_CXX_COMPILER=clang++-22 \
-            -DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
             -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
             -DCMAKE_PREFIX_PATH="${{ env.DEPS_PREFIX }};${{ env.DEPS_PREFIX }}/lib;${{ env.DEPS_PREFIX }}/lib64;${{ env.DEPS_PREFIX }}/lib/cmake;${{ env.DEPS_PREFIX }}/lib64/cmake;${{ env.DEPS_PREFIX }}/lib/x86_64-linux-gnu;${{ env.DEPS_PREFIX }}/lib/x86_64-linux-gnu/cmake" \
