@@ -243,13 +243,20 @@ jobs:
       # --- Fix Skia Include Paths for internal headers ---
       - name: Fix Skia Include Paths
         run: |
-          cd ${{ env.DEPS_PREFIX }}/include/skia
-          mkdir -p include
-          for d in */; do
-            if [ "$d" != "include/" ]; then
-              cp -r "$d" include/
-            fi
-          done
+          # Clone Skia to get the missing modules/ and src/ directories
+          git clone --depth 1 --branch chrome/m148 https://skia.googlesource.com/skia.git
+          cd skia
+          
+          # Copy the missing directories
+          cp -r modules ${{ env.DEPS_PREFIX }}/include/skia/
+          cp -r src ${{ env.DEPS_PREFIX }}/include/skia/
+          
+          # Create nested 'include' folder for "include/core/..." directives
+          mkdir -p ${{ env.DEPS_PREFIX }}/include/skia/include
+          cp -r include/* ${{ env.DEPS_PREFIX }}/include/skia/include/
+          cp -r modules ${{ env.DEPS_PREFIX }}/include/skia/include/
+          cp -r src ${{ env.DEPS_PREFIX }}/include/skia/include/
+          cd ..
 
       # --- Setup remaining custom files ---
       - name: Install LLVM libc Headers from Source
