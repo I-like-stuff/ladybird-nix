@@ -1,3 +1,4 @@
+
 name: Build Ladybird 2026.48.2
 
 on:
@@ -299,8 +300,12 @@ jobs:
       - name: Download HSTS Preload Data
         run: |
           mkdir -p Build/caches/HSTSPreload
-          # Download from GitHub raw with a user-agent and retries
-          curl -L -H "User-Agent: Mozilla/5.0" --retry 5 --retry-all-errors -o Build/caches/HSTSPreload/transport_security_state_static.json "https://raw.githubusercontent.com/chromium/chromium/main/net/http/transport_security_state_static.json"
+          # Download from a reliable CDN, fallback to versioned GitHub raw URL
+          curl -L -f --retry 5 --retry-all-errors -o Build/caches/HSTSPreload/transport_security_state_static.json \
+            "https://cdn.jsdelivr.net/gh/chromium/chromium@main/net/http/transport_security_state_static.json" || \
+          curl -L -f --retry 5 --retry-all-errors -o Build/caches/HSTSPreload/transport_security_state_static.json \
+            "https://raw.github.com/chromium/chromium/151.0.7891.2/net/http/transport_security_state_static.json"
+          
           echo "Validating JSON..."
           python3 -c "import json; json.load(open('Build/caches/HSTSPreload/transport_security_state_static.json'))"
           echo "HSTS JSON validated successfully."
@@ -312,14 +317,14 @@ jobs:
           key: ${{ runner.os }}-ladybird
           max-size: 5G
 
-      # Bumped key to v4 to clear the broken HSTS state
+      # Bumped key to v5 to clear the broken HSTS state
       - name: Cache CMake Build Directory
         uses: actions/cache@v4
         with:
           path: Build/ladybird
-          key: cmake-build-ladybird-v4-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'Meta/CMake/**') }}
+          key: cmake-build-ladybird-v5-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'Meta/CMake/**') }}
           restore-keys: |
-            cmake-build-ladybird-v4-${{ runner.os }}-
+            cmake-build-ladybird-v5-${{ runner.os }}-
 
       # --- Compile Ladybird ---
       - name: Configure CMake
