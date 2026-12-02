@@ -309,13 +309,14 @@ jobs:
           key: ${{ runner.os }}-ladybird
           max-size: 5G
 
+      # Bumped key to v2 to clear the broken CMakeCache from the previous run
       - name: Cache CMake Build Directory
         uses: actions/cache@v4
         with:
           path: Build/ladybird
-          key: cmake-build-ladybird-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'Meta/CMake/**') }}
+          key: cmake-build-ladybird-v2-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'Meta/CMake/**') }}
           restore-keys: |
-            cmake-build-ladybird-${{ runner.os }}-
+            cmake-build-ladybird-v2-${{ runner.os }}-
 
       # --- Compile Ladybird ---
       - name: Configure CMake
@@ -325,8 +326,8 @@ jobs:
           cmake -GNinja -S . -B Build/ladybird \
             -DCMAKE_C_COMPILER=clang-22 \
             -DCMAKE_CXX_COMPILER=clang++-22 \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache \
             -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
             -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld" \
             -DCMAKE_PREFIX_PATH="${{ env.DEPS_PREFIX }};${{ env.DEPS_PREFIX }}/lib;${{ env.DEPS_PREFIX }}/lib64;${{ env.DEPS_PREFIX }}/lib/cmake;${{ env.DEPS_PREFIX }}/lib64/cmake;${{ env.DEPS_PREFIX }}/lib/x86_64-linux-gnu;${{ env.DEPS_PREFIX }}/lib/x86_64-linux-gnu/cmake" \
